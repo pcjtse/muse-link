@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Neural Link - Brain Control Demo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-glow"></div>
+    <h1 class="header-title">
+      <span class="brain-icon">&#x1F9E0;</span>
+      Neural Link
+      <span class="header-subtitle">Brain Control Demo</span>
+    </h1>
+  </header>
+
+  <main class="app-main">
+    <!-- Connection Panel -->
+    <section class="panel connection-panel">
+      <h2 class="panel-title">Connection</h2>
+      <div class="connection-controls">
+        <button id="connectBtn" class="btn btn-connect">
+          <span class="btn-icon">&#x26A1;</span>
+          Connect Muse
+        </button>
+        <div class="connection-info">
+          <div class="status-row">
+            <span class="label">Status:</span>
+            <span id="connectionStatus" class="status-badge disconnected">Disconnected</span>
+          </div>
+          <div class="status-row">
+            <span class="label">Battery:</span>
+            <span id="batteryLevel" class="battery-indicator">--</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- EEG Visualization -->
+    <section class="panel eeg-panel">
+      <h2 class="panel-title">EEG Visualization</h2>
+      <div class="eeg-canvas-container">
+        <canvas id="eegCanvas" width="800" height="200"></canvas>
+        <div class="channel-labels">
+          <span>TP9</span>
+          <span>AF7</span>
+          <span>AF8</span>
+          <span>TP10</span>
+        </div>
+      </div>
+      <div id="bandBars" class="band-bars">
+        <div class="band-bar" data-band="delta">
+          <span class="band-label">Delta</span>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="band-value">0</span>
+        </div>
+        <div class="band-bar" data-band="theta">
+          <span class="band-label">Theta</span>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="band-value">0</span>
+        </div>
+        <div class="band-bar" data-band="alpha">
+          <span class="band-label">Alpha</span>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="band-value">0</span>
+        </div>
+        <div class="band-bar" data-band="beta">
+          <span class="band-label">Beta</span>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="band-value">0</span>
+        </div>
+        <div class="band-bar" data-band="gamma">
+          <span class="band-label">Gamma</span>
+          <div class="bar-track"><div class="bar-fill"></div></div>
+          <span class="band-value">0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Configuration Panel -->
+    <section class="panel config-panel">
+      <h2 class="panel-title">Configuration</h2>
+      <div class="config-grid">
+        <div class="config-group">
+          <label for="controlMode" class="config-label">Control Mode</label>
+          <select id="controlMode" class="config-select">
+            <option value="blink">Blink Control</option>
+            <option value="concentration">Concentration Control</option>
+            <option value="jawClench">Jaw Clench</option>
+            <option value="attention">Attention Level</option>
+          </select>
+        </div>
+
+        <div class="config-group">
+          <label for="task1Select" class="config-label">Task 1 (Top-Left)</label>
+          <select id="task1Select" class="config-select">
+            <option value="navigate-forward" selected>Navigate Forward</option>
+            <option value="navigate-back">Navigate Back</option>
+            <option value="scroll-up">Scroll Up</option>
+            <option value="scroll-down">Scroll Down</option>
+            <option value="select">Select</option>
+            <option value="open-link">Open Link</option>
+            <option value="play-pause">Play/Pause</option>
+            <option value="zoom-in">Zoom In</option>
+            <option value="zoom-out">Zoom Out</option>
+            <option value="refresh">Refresh</option>
+            <option value="switch-tab-left">Switch Tab Left</option>
+            <option value="switch-tab-right">Switch Tab Right</option>
+          </select>
+        </div>
+
+        <div class="config-group">
+          <label for="task2Select" class="config-label">Task 2 (Top-Right)</label>
+          <select id="task2Select" class="config-select">
+            <option value="navigate-forward">Navigate Forward</option>
+            <option value="navigate-back" selected>Navigate Back</option>
+            <option value="scroll-up">Scroll Up</option>
+            <option value="scroll-down">Scroll Down</option>
+            <option value="select">Select</option>
+            <option value="open-link">Open Link</option>
+            <option value="play-pause">Play/Pause</option>
+            <option value="zoom-in">Zoom In</option>
+            <option value="zoom-out">Zoom Out</option>
+            <option value="refresh">Refresh</option>
+            <option value="switch-tab-left">Switch Tab Left</option>
+            <option value="switch-tab-right">Switch Tab Right</option>
+          </select>
+        </div>
+
+        <div class="config-group">
+          <label for="task3Select" class="config-label">Task 3 (Bottom-Left)</label>
+          <select id="task3Select" class="config-select">
+            <option value="navigate-forward">Navigate Forward</option>
+            <option value="navigate-back">Navigate Back</option>
+            <option value="scroll-up" selected>Scroll Up</option>
+            <option value="scroll-down">Scroll Down</option>
+            <option value="select">Select</option>
+            <option value="open-link">Open Link</option>
+            <option value="play-pause">Play/Pause</option>
+            <option value="zoom-in">Zoom In</option>
+            <option value="zoom-out">Zoom Out</option>
+            <option value="refresh">Refresh</option>
+            <option value="switch-tab-left">Switch Tab Left</option>
+            <option value="switch-tab-right">Switch Tab Right</option>
+          </select>
+        </div>
+
+        <div class="config-group">
+          <label for="task4Select" class="config-label">Task 4 (Bottom-Right)</label>
+          <select id="task4Select" class="config-select">
+            <option value="navigate-forward">Navigate Forward</option>
+            <option value="navigate-back">Navigate Back</option>
+            <option value="scroll-up">Scroll Up</option>
+            <option value="scroll-down" selected>Scroll Down</option>
+            <option value="select">Select</option>
+            <option value="open-link">Open Link</option>
+            <option value="play-pause">Play/Pause</option>
+            <option value="zoom-in">Zoom In</option>
+            <option value="zoom-out">Zoom Out</option>
+            <option value="refresh">Refresh</option>
+            <option value="switch-tab-left">Switch Tab Left</option>
+            <option value="switch-tab-right">Switch Tab Right</option>
+          </select>
+        </div>
+
+        <div class="config-actions">
+          <label class="simulation-toggle">
+            <input type="checkbox" id="simulationMode">
+            <span class="toggle-slider"></span>
+            <span class="toggle-label">Simulation Mode</span>
+          </label>
+          <div class="session-buttons">
+            <button id="startBtn" class="btn btn-start" disabled>
+              <span class="btn-icon">&#x25B6;</span> Start Session
+            </button>
+            <button id="stopBtn" class="btn btn-stop" style="display: none;">
+              <span class="btn-icon">&#x25A0;</span> Stop Session
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Keyboard Shortcuts (visible in simulation mode) -->
+    <section id="shortcutsPanel" class="panel shortcuts-panel" style="display: none;">
+      <h2 class="panel-title">Keyboard Shortcuts (Simulation Mode)</h2>
+      <div class="shortcuts-grid">
+        <div class="shortcut"><kbd>B</kbd> <span>Simulate Blink</span></div>
+        <div class="shortcut"><kbd>J</kbd> <span>Simulate Jaw Clench</span></div>
+        <div class="shortcut"><kbd>C</kbd> <span>Simulate Concentration</span></div>
+        <div class="shortcut"><kbd>1-4</kbd> <span>Select Task 1-4</span></div>
+        <div class="shortcut"><kbd>Space</kbd> <span>Execute Current Task</span></div>
+      </div>
+    </section>
+
+    <!-- Task Grid -->
+    <section class="panel task-panel-section">
+      <h2 class="panel-title">Brain Control Tasks</h2>
+      <div id="taskGrid" class="task-grid">
+        <div id="taskPanel0" class="task-panel" data-task-index="0">
+          <div class="task-icon">&#x2B06;</div>
+          <div class="task-name">Navigate Forward</div>
+          <div class="task-ring"></div>
+        </div>
+        <div id="taskPanel1" class="task-panel" data-task-index="1">
+          <div class="task-icon">&#x2B07;</div>
+          <div class="task-name">Navigate Back</div>
+          <div class="task-ring"></div>
+        </div>
+        <div id="taskPanel2" class="task-panel" data-task-index="2">
+          <div class="task-icon">&#x2B06;</div>
+          <div class="task-name">Scroll Up</div>
+          <div class="task-ring"></div>
+        </div>
+        <div id="taskPanel3" class="task-panel" data-task-index="3">
+          <div class="task-icon">&#x2B07;</div>
+          <div class="task-name">Scroll Down</div>
+          <div class="task-ring"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Status Bar -->
+  <footer id="statusBar" class="status-bar">
+    <div class="status-item">
+      <span class="label">Signal:</span>
+      <span id="signalQuality" class="signal-indicator">
+        <span class="signal-dot"></span>
+        <span class="signal-dot"></span>
+        <span class="signal-dot"></span>
+        <span class="signal-dot"></span>
+      </span>
+    </div>
+    <div class="status-item">
+      <span class="label">State:</span>
+      <span id="currentState" class="state-text">Idle</span>
+    </div>
+    <div class="status-item status-log">
+      <span class="label">Last Action:</span>
+      <span id="actionLog" class="action-text">None</span>
+    </div>
+  </footer>
+
+  <script type="module" src="eeg-processor.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
