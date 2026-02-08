@@ -1,4 +1,4 @@
-# Neural Link - Brain Control Demo
+# Muse Neural Link - Brain Control Demo
 
 A browser-based brain-computer interface demo that lets you control webpage navigation using a Muse EEG headset over Bluetooth. Select from 4 configurable tasks and trigger them using brain signals — blinks, jaw clenches, concentration, or attention levels.
 
