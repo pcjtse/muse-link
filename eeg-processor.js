@@ -1,5 +1,10 @@
 // EEG Processor Module - Muse Headset Connection & Signal Processing
 // Handles Web Bluetooth connection, raw EEG data buffering, FFT, and brain state detection
+//
+// Supports all BLE Muse models: Muse 2016 (MU-02, the first-generation BLE
+// headset), Muse 2 and Muse S. They share the same GATT service and EEG
+// packet format. The original Muse 2014 (MU-01) uses Bluetooth Classic and
+// cannot be reached from the Web Bluetooth API.
 
 const MUSE_SERVICE = 0xfe8d;
 const MUSE_GATT_ATTR_STREAM_TOGGLE = '273e0001-4c4d-454d-96be-f03bac821358';
@@ -8,6 +13,18 @@ const MUSE_GATT_ATTR_AF7 = '273e0004-4c4d-454d-96be-f03bac821358';
 const MUSE_GATT_ATTR_AF8 = '273e0005-4c4d-454d-96be-f03bac821358';
 const MUSE_GATT_ATTR_TP10 = '273e0006-4c4d-454d-96be-f03bac821358';
 const MUSE_GATT_ATTR_TELEMETRY = '273e000b-4c4d-454d-96be-f03bac821358';
+
+// Preset p21 selects 4-channel EEG without the AUX electrode. The Muse 2016
+// boots into a different default preset, so it must be set explicitly before
+// resuming the stream (Muse 2/S accept the same command).
+const MUSE_PRESET = 'p21';
+
+// Encode a Muse control command: length byte, ASCII payload, trailing '\n'
+function encodeCommand(cmd) {
+    const encoded = new TextEncoder().encode(`X${cmd}\n`);
+    encoded[0] = encoded.length - 1;
+    return encoded;
+}
 
 const CHANNEL_NAMES = ['TP9', 'AF7', 'AF8', 'TP10'];
 const SAMPLE_RATE = 256;
@@ -23,31 +40,21 @@ const BANDS = {
     gamma: { min: 30, max: 50, label: 'Gamma', color: '#ef4444' }
 };
 
-// Decode a Muse EEG packet (12-bit samples packed into 20 bytes)
+// Decode a Muse EEG packet (12-bit samples packed into 20 bytes).
+// First 2 bytes are the packet index; the remaining 18 bytes hold 12
+// unsigned 12-bit samples, two samples per 3 bytes. Identical format on
+// Muse 2016, Muse 2 and Muse S.
 function decodeEEGSamples(rawData) {
+    const packed = rawData.subarray(2);
     const samples = [];
-    const view = new DataView(rawData.buffer, rawData.byteOffset);
-    // First 2 bytes are the packet index
-    // Remaining 18 bytes contain 12 twelve-bit samples
-    for (let i = 0; i < 12; i++) {
-        const bitOffset = 16 + i * 12;
-        const byteIndex = Math.floor(bitOffset / 8);
-        const bitIndex = bitOffset % 8;
-        let value;
-        if (bitIndex <= 4) {
-            value = (view.getUint16(byteIndex, false) >> (4 - bitIndex)) & 0xFFF;
-        } else {
-            // Spans 3 bytes
-            const b0 = rawData[byteIndex];
-            const b1 = rawData[byteIndex + 1];
-            const b2 = byteIndex + 2 < rawData.length ? rawData[byteIndex + 2] : 0;
-            const combined = (b0 << 16) | (b1 << 8) | b2;
-            value = (combined >> (12 - bitIndex)) & 0xFFF;
+    for (let i = 0; i + 1 < packed.length; i += 3) {
+        samples.push((packed[i] << 4) | (packed[i + 1] >> 4));
+        if (i + 2 < packed.length) {
+            samples.push(((packed[i + 1] & 0xf) << 8) | packed[i + 2]);
         }
-        // Convert to microvolts (approximate)
-        samples.push((value - 2048) * 0.48828125);
     }
-    return samples;
+    // Convert to microvolts
+    return samples.map((n) => (n - 0x800) * 0.48828125);
 }
 
 // Decode telemetry packet
@@ -56,9 +63,8 @@ function decodeTelemetry(rawData) {
     return {
         sequenceId: view.getUint16(0, false),
         batteryLevel: view.getUint16(2, false) / 512,
-        fuelGauge: view.getFloat32(4, false),
-        adc: view.getUint16(8, false),
-        temperature: view.getUint16(10, false)
+        fuelGaugeVoltage: view.getUint16(4, false) * 2.2,
+        temperature: view.getUint16(8, false)
     };
 }
 
@@ -152,6 +158,9 @@ export class EEGProcessor extends EventTarget {
         this.connected = false;
         this.streaming = false;
         this.batteryLevel = 0;
+        this.deviceName = null;
+        this.deviceInfo = null;
+        this._controlBuffer = '';
 
         // Per-channel circular buffers
         this.buffers = CHANNEL_NAMES.map(() => new Float64Array(BUFFER_SIZE));
@@ -198,10 +207,17 @@ export class EEGProcessor extends EventTarget {
         try {
             this._emit('connectionStatus', 'connecting');
 
+            // Filter by service UUID and by name prefix: some first-generation
+            // (Muse 2016 / MU-02) firmware does not include the service UUID in
+            // its BLE advertisements, so it only shows up via the name filter.
             this.device = await navigator.bluetooth.requestDevice({
-                filters: [{ services: [MUSE_SERVICE] }],
+                filters: [
+                    { services: [MUSE_SERVICE] },
+                    { namePrefix: 'Muse' }
+                ],
                 optionalServices: [MUSE_SERVICE]
             });
+            this.deviceName = this.device.name || 'Muse';
 
             this.device.addEventListener('gattserverdisconnected', () => {
                 this.connected = false;
@@ -232,7 +248,7 @@ export class EEGProcessor extends EventTarget {
             try {
                 const telChar = await this.service.getCharacteristic(MUSE_GATT_ATTR_TELEMETRY);
                 telChar.addEventListener('characteristicvaluechanged', (event) => {
-                    const telemetry = decodeTelemetry(new Uint8Array(event.target.value.buffer));
+                    const telemetry = decodeTelemetry(event.target.value);
                     this.batteryLevel = Math.round(telemetry.batteryLevel);
                     this._emit('batteryUpdate', this.batteryLevel);
                 });
@@ -241,10 +257,20 @@ export class EEGProcessor extends EventTarget {
                 console.warn('Telemetry not available:', e);
             }
 
-            // Start streaming by sending command
-            const controlChar = await this.service.getCharacteristic(MUSE_GATT_ATTR_STREAM_TOGGLE);
-            // Send "start" command: 0x02 0x64 0x0a (resume)
-            await controlChar.writeValue(new Uint8Array([0x02, 0x64, 0x0a]));
+            // Control channel: listen for command responses (device info),
+            // then run the init sequence. The Muse 2016 will not stream EEG
+            // until a preset is selected, so a bare resume is not enough.
+            this._controlChar = await this.service.getCharacteristic(MUSE_GATT_ATTR_STREAM_TOGGLE);
+            this._controlChar.addEventListener('characteristicvaluechanged', (event) => {
+                this._onControlData(event.target.value);
+            });
+            await this._controlChar.startNotifications();
+
+            await this._sendCommand('h');          // halt any current stream
+            await this._sendCommand('v1');         // request firmware/hardware info
+            await this._sendCommand(MUSE_PRESET);  // 4-channel EEG, no AUX
+            await this._sendCommand('s');          // request status
+            await this._sendCommand('d');          // resume data stream
 
             this.connected = true;
             this.streaming = true;
@@ -264,6 +290,11 @@ export class EEGProcessor extends EventTarget {
             return;
         }
         if (this.gattServer && this.gattServer.connected) {
+            try {
+                await this._sendCommand('h'); // halt the stream before dropping the link
+            } catch (e) {
+                // Device may already be gone
+            }
             this.gattServer.disconnect();
         }
         this.connected = false;
@@ -271,9 +302,42 @@ export class EEGProcessor extends EventTarget {
         this._emit('connectionStatus', 'disconnected');
     }
 
+    // Write an ASCII command to the control characteristic
+    async _sendCommand(cmd) {
+        await this._controlChar.writeValue(encodeCommand(cmd));
+    }
+
+    // Control responses arrive as length-prefixed string fragments that
+    // assemble into JSON objects (e.g. the 'v1' device info response).
+    _onControlData(value) {
+        const data = new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+        const len = data[0];
+        this._controlBuffer += new TextDecoder().decode(data.subarray(1, 1 + len));
+
+        const end = this._controlBuffer.indexOf('}');
+        if (end === -1) return;
+        const jsonStr = this._controlBuffer.substring(this._controlBuffer.indexOf('{'), end + 1);
+        this._controlBuffer = this._controlBuffer.substring(end + 1);
+
+        try {
+            const response = JSON.parse(jsonStr);
+            // The version response carries firmware (fw) and hardware (hw) ids
+            if (response.fw || response.hw) {
+                this.deviceInfo = response;
+                this._emit('deviceInfo', {
+                    name: this.deviceName,
+                    firmware: response.fw,
+                    hardware: response.hw
+                });
+            }
+        } catch (e) {
+            // Ignore malformed/partial control responses
+        }
+    }
+
     // Handle incoming EEG data from a channel
     _onEEGData(channelIndex, rawData) {
-        const data = new Uint8Array(rawData.buffer);
+        const data = new Uint8Array(rawData.buffer, rawData.byteOffset, rawData.byteLength);
         const samples = decodeEEGSamples(data);
 
         // Add samples to circular buffer
@@ -436,8 +500,10 @@ export class EEGProcessor extends EventTarget {
         this.connected = true;
         this.streaming = true;
         this.batteryLevel = 85;
+        this.deviceName = 'Muse-SIM';
         this._emit('connectionStatus', 'connected');
         this._emit('batteryUpdate', 85);
+        this._emit('deviceInfo', { name: 'Muse-SIM', firmware: 'simulated', hardware: 'simulated' });
 
         let phase = 0;
         this._simInterval = setInterval(() => {
