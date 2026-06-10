@@ -18,8 +18,29 @@ python3 -m http.server 8080
 
 ## Hardware Requirements
 
-- **Muse 2** or **Muse S** EEG headset (Bluetooth Low Energy)
+- **Muse 2016 (MU-02)**, **Muse 2**, or **Muse S** EEG headset (Bluetooth Low Energy)
 - A browser that supports the [Web Bluetooth API](https://caniuse.com/web-bluetooth) (Chrome 56+, Edge 79+, Opera 43+)
+
+### Muse Model Compatibility
+
+| Model | Year | Bluetooth | Supported |
+|-------|------|-----------|-----------|
+| Muse (MU-01) | 2014 | Bluetooth Classic (SPP serial) | No — see below |
+| Muse (MU-02) "Muse 2016" / "Muse 1" | 2016 | Bluetooth Low Energy | **Yes** |
+| Muse 2 (MU-03) | 2018 | Bluetooth Low Energy | **Yes** |
+| Muse S | 2019+ | Bluetooth Low Energy | **Yes** |
+
+The **Muse 2016 (MU-02)** is the first-generation BLE headset and shares the
+same GATT service, EEG packet format (12-bit samples at 256 Hz), and command
+protocol as the Muse 2 and Muse S. On connect, the app sends the standard
+init sequence (`h` halt, `p21` preset for 4-channel EEG, `s` status, `d`
+resume) — the 2016 model requires the preset command before it will stream.
+
+The **original Muse 2014 (MU-01)** cannot be supported in any browser: it
+communicates over Bluetooth Classic (a paired serial port at 220 Hz), and the
+Web Bluetooth API only speaks Bluetooth Low Energy. To use an MU-01, you need
+a native bridge such as [Mind Monitor](https://mind-monitor.com/) or
+[muse-lsl](https://github.com/alexandrebarachant/muse-lsl) instead of this app.
 
 ## Features
 
@@ -76,7 +97,7 @@ cheap-neural-link/
 
 ## How It Works
 
-1. **Connection** — The app uses the Web Bluetooth API to pair with a Muse headset and subscribe to its GATT characteristics for EEG data.
+1. **Connection** — The app uses the Web Bluetooth API to pair with a Muse headset (matching either the Muse GATT service UUID or a `Muse` name prefix, since some Muse 2016 firmware does not advertise the service UUID) and subscribes to its GATT characteristics for EEG data. It then sends the standard Muse control sequence: halt, select preset `p21`, request status, and resume streaming.
 
 2. **Signal Processing** — Raw 12-bit EEG samples are decoded, buffered in a circular buffer (1 second window), and analyzed with a Cooley-Tukey FFT. A Hanning window is applied before the transform to reduce spectral leakage.
 

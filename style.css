@@ -247,8 +247,9 @@ body::before {
   50% { opacity: 0.4; }
 }
 
-/* Battery */
-.battery-indicator {
+/* Battery & device name */
+.battery-indicator,
+.device-name {
   font-size: 0.85rem;
   color: var(--text-primary);
   font-weight: 500;

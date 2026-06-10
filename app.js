@@ -23,6 +23,7 @@ const TASK_DEFINITIONS = {
 const connectBtn = document.getElementById('connectBtn');
 const connectionStatus = document.getElementById('connectionStatus');
 const batteryLevel = document.getElementById('batteryLevel');
+const deviceName = document.getElementById('deviceName');
 const eegCanvas = document.getElementById('eegCanvas');
 const bandBars = document.getElementById('bandBars');
 const controlMode = document.getElementById('controlMode');
@@ -108,6 +109,8 @@ function setupEEGListeners() {
         } else if (status === 'disconnected') {
             startBtn.disabled = true;
             connectBtn.innerHTML = '<span class="btn-icon">&#x26A1;</span> Connect Muse';
+            deviceName.textContent = '--';
+            batteryLevel.textContent = '--';
             if (sessionActive) handleStop();
             updateState('Disconnected');
         } else if (status === 'connecting') {
@@ -117,6 +120,12 @@ function setupEEGListeners() {
 
     eeg.addEventListener('batteryUpdate', (e) => {
         batteryLevel.textContent = e.detail + '%';
+    });
+
+    eeg.addEventListener('deviceInfo', (e) => {
+        const info = e.detail;
+        deviceName.textContent = info.name + (info.firmware && info.firmware !== 'simulated' ? ` (fw ${info.firmware})` : '');
+        logAction('Detected ' + info.name);
     });
 
     eeg.addEventListener('eegData', (e) => {
